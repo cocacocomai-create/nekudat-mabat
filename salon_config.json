@@ -1,0 +1,121 @@
+{
+ "panorama": {
+  "file": "salon.jpg",
+  "hd": "salon_8k.jpg",
+  "small": "salon_4k.jpg",
+  "width": 5760,
+  "height": 2880,
+  "note": "equirectangular 2:1; image center (u=0.5) = yaw 0"
+ },
+ "regions": [
+  {
+   "name": "aquarium",
+   "video": "aquarium.mp4",
+   "rect_px": [
+    2130,
+    986,
+    424,
+    754
+   ],
+   "uv": [
+    0.369792,
+    0.342361,
+    0.443403,
+    0.604167
+   ],
+   "feather_px": 3
+  },
+  {
+   "name": "window",
+   "video": "window.mp4",
+   "rect_px": [
+    3566,
+    1200,
+    938,
+    528
+   ],
+   "uv": [
+    0.619097,
+    0.416667,
+    0.781944,
+    0.6
+   ],
+   "feather_px": 3
+  },
+  {
+   "name": "frontdoor",
+   "video": "frontdoor.mp4",
+   "rect_px": [
+    2481,
+    1192,
+    1162,
+    656
+   ],
+   "uv": [
+    0.430729,
+    0.413889,
+    0.632465,
+    0.641667
+   ],
+   "feather_px": 3
+  },
+  {
+   "name": "birds",
+   "video": "birds.mp4",
+   "rect_px": [
+    4880,
+    1120,
+    580,
+    880
+   ],
+   "uv": [
+    0.847222,
+    0.388889,
+    0.947917,
+    0.694444
+   ],
+   "feather_px": 3
+  }
+ ],
+ "audio": [
+  {
+   "file": "aquarium.mp3",
+   "yaw": -33.62
+  },
+  {
+   "file": "window.mp3",
+   "yaw": 72.25
+  },
+  {
+   "file": "birds.mp3",
+   "yaw": 145.62
+  }
+ ],
+ "jumps": {
+  "aquarium": {
+   "yaw": -33.62,
+   "pitch": 0,
+   "zoom": 0.45
+  },
+  "window": {
+   "yaw": 72.25,
+   "pitch": 0,
+   "zoom": 0.55
+  },
+  "frontdoor": {
+   "yaw": 11.38,
+   "pitch": 0,
+   "zoom": 0.6
+  },
+  "patio": {
+   "yaw": 145.62,
+   "pitch": 0,
+   "zoom": 0.5
+  },
+  "reset": {
+   "yaw": 0,
+   "pitch": 0,
+   "zoom": 0.7
+  }
+ }
+}
