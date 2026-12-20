@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>סיור 360 – סלון חי</title>
+<meta name="claude:search" content="Interactive 360 degree live panorama tour of a villa living room as a single page: looping video with fish tank, swaying trees and sparrows, drag to look around, slim transparent control row with auto-rotate on/off and duration, jump buttons per area, and sound toggles per source. Works in 16:9 and 9:16.">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0f1219;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#cv:active{cursor:grabbing}
+video.rv{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));pointer-events:none;background:none}
+.b{pointer-events:auto;appearance:none;border:1px solid rgba(255,255,255,.28);background:rgba(15,18,25,.36);color:#fff;font:600 12px/1 system-ui,Arial;height:28px;padding:0 10px;border-radius:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;backdrop-filter:blur(3px)}
+.b.on{background:rgba(31,157,85,.62);border-color:rgba(255,255,255,.4)}
+.b.off{opacity:.55;text-decoration:line-through}
+.sep{width:1px;height:28px;background:rgba(255,255,255,.22);align-self:center}
+.hint{position:fixed;top:auto;bottom:48px;left:50%;transform:translateX(-50%);background:rgba(15,18,25,.4);padding:6px 12px;border-radius:12px;font-size:12px;text-align:center;white-space:nowrap;transition:opacity 1s;pointer-events:none}
+#msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:16px}
+@media (max-width:600px){.b{font-size:11px;height:25px;padding:0 8px}.bar{gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}.sep{height:25px}}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="load" class="hint" style="top:50%">טוען…</div>
+<audio id="a1" loop></audio><audio id="a2" loop></audio><audio id="a3" loop></audio>
+<div class="hint" id="hint">גרור להסתכל מסביב · גלגלת או צביטה לזום</div>
+<div class="bar" id="bar">
+<button class="b" id="rot">סיבוב ▶</button>
+<button class="b" id="dur">1:00</button>
+<button class="b" id="pp">עצור וידאו</button>
+<span class="sep"></span>
+<button class="b" id="snd">סאונד</button>
+<button class="b on" id="s1">אקווריום</button>
+<button class="b on" id="s2">חלון</button>
+<button class="b on" id="s3">ציפורים</button>
+<span class="sep"></span>
+<button class="b" id="g1">אקווריום</button>
+<button class="b" id="g2">חלון</button>
+<button class="b" id="g3">דלת קדמית</button>
+<button class="b" id="g4">מרפסת</button>
+<button class="b" id="rs">איפוס</button>
+<span class="sep"></span>
+<button class="b" id="zo">זום −</button>
+<button class="b" id="zi">זום +</button>
+</div>
+<div id="msg">הצופה לא נטען. נסה לרענן.</div>
+<script>
+/* ===== SALON 360 CONFIG — all media are external files in this folder =====
+   yaw: degrees, 0 = centre of salon.jpg, + = to the right. pitch: always 0 (no camera tilt; up/down is a vertical shift so walls stay straight).
+   zoom: tan(half horizontal FOV).  uv: [u0,v0,u1,v1] of the video rectangle inside salon.jpg (v measured from the top).
+   Seam blending: each video is drawn only inside its rectangle with a 3-pixel linear feather (shader function reg()). */
+window.SALON_CONFIG={
+ "panorama": {
+  "file": "salon.jpg",
+  "hd": "salon_8k.jpg",
+  "small": "salon_4k.jpg",
+  "width": 5760,
+  "height": 2880,
+  "note": "equirectangular 2:1; image center (u=0.5) = yaw 0"
+ },
+ "regions": [
+  {
+   "name": "aquarium",
+   "video": "aquarium.mp4",
+   "rect_px": [
+    2130,
+    986,
+    424,
+    754
+   ],
+   "uv": [
+    0.369792,
+    0.342361,
+    0.443403,
+    0.604167
+   ],
+   "feather_px": 3
+  },
+  {
+   "name": "window",
+   "video": "window.mp4",
+   "rect_px": [
+    3566,
+    1200,
+    938,
+    528
+   ],
+   "uv": [
+    0.619097,
+    0.416667,
+    0.781944,
+    0.6
+   ],
+   "feather_px": 3
+  },
+  {
+   "name": "frontdoor",
+   "video": "frontdoor.mp4",
+   "rect_px": [
+    2481,
+    1192,
+    1162,
+    656
+   ],
+   "uv": [
+    0.430729,
+    0.413889,
+    0.632465,
+    0.641667
+   ],
+   "feather_px": 3
+  },
+  {
+   "name": "birds",
+   "video": "birds.mp4",
+   "rect_px": [
+    4880,
+    1120,
+    580,
+    880
+   ],
+   "uv": [
+    0.847222,
+    0.388889,
+    0.947917,
+    0.694444
+   ],
+   "feather_px": 3
+  }
+ ],
+ "audio": [
+  {
+   "file": "aquarium.mp3",
+   "yaw": -33.62
+  },
+  {
+   "file": "window.mp3",
+   "yaw": 72.25
+  },
+  {
+   "file": "birds.mp3",
+   "yaw": 145.62
+  }
+ ],
+ "jumps": {
+  "aquarium": {
+   "yaw": -33.62,
+   "pitch": 0,
+   "zoom": 0.45
+  },
+  "window": {
+   "yaw": 72.25,
+   "pitch": 0,
+   "zoom": 0.55
+  },
+  "frontdoor": {
+   "yaw": 11.38,
+   "pitch": 0,
+   "zoom": 0.6
+  },
+  "patio": {
+   "yaw": 145.62,
+   "pitch": 0,
+   "zoom": 0.5
+  },
+  "reset": {
+   "yaw": 0,
+   "pitch": 0,
+   "zoom": 0.7
+  }
+ }
+};
+(function(C){var D=Math.PI/180;
+ window.TOUR_SRC={huge:C.panorama.hd,big:C.panorama.file,small:C.panorama.small,r:C.regions.map(function(r){return r.video}),a1:C.audio[0].file,a2:C.audio[1].file,a3:C.audio[2].file};
+ window.TOUR_RG=C.regions.map(function(r){return r.rect_px});
+ window.TOUR_JUMP={};for(var k in C.jumps)window.TOUR_JUMP[k]={y:C.jumps[k].yaw*D,z:C.jumps[k].zoom};
+ window.TOUR_SND=C.audio.map(function(a){return a.yaw*D});
+})(window.SALON_CONFIG);
+</script>
+<script>
+(function(){
+var TAU=Math.PI*2,$=function(i){return document.getElementById(i)};
+var cv=$('cv'),gl2=cv.getContext('webgl2',{antialias:false}),gl=gl2||cv.getContext('webgl',{antialias:false}),G2=!!gl2;
+if(!gl){$('load').textContent='הדפדפן לא תומך ב-WebGL';return}
+function blobFrom(id,type){var t=document.getElementById(id);if(!t)return null;var b=atob(t.textContent.trim()),n=b.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=b.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:type}))}
+var SRC=window.TOUR_SRC||{};
+var A=[$('a1'),$('a2'),$('a3')];
+A[0].src=SRC.a1||blobFrom('d_a1','audio/mpeg');A[1].src=SRC.a2||blobFrom('d_a2','audio/mpeg');A[2].src=SRC.a3||blobFrom('d_a3','audio/mpeg');
+/* regions that move (pixel rects inside the 5760x2880 panorama), each is its own video at full resolution */
+var RG=window.TOUR_RG;
+var maxT=gl.getParameter(gl.MAX_TEXTURE_SIZE),useBig=G2&&maxT>=5760,useHuge=G2&&maxT>=8192&&Math.min(screen.width,screen.height)>=700;
+/* ---- shaders ---- */
+var head=G2?'#version 300 es\nprecision highp float;\n':'precision highp float;\n';
+var vs=G2?'#version 300 es\nin vec2 a;out vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}':'attribute vec2 a;varying vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}';
+var fs=head+(G2?'in vec2 p;out vec4 o;\n#define TEX texture\n':'varying vec2 p;\n#define TEX texture2D\n')+
+'uniform sampler2D t,r0,r1,r2,r3;uniform float yaw,sh,fx,fy;uniform vec4 R0,R1,R2,R3;const float PI=3.14159265;\n'+
+'uniform vec4 HV;vec4 reg(sampler2D s,vec4 R,float h,vec2 uv,vec4 base){vec2 q=(uv-R.xy)/R.zw;vec2 px=R.zw*vec2(5760.,2880.);float e=min(min(q.x,1.-q.x)*px.x,min(q.y,1.-q.y)*px.y);float a=clamp(e/3.,0.,1.)*h;return mix(base,TEX(s,clamp(q,0.,1.)),a);}\n'+
+'uniform float pd;void main(){float x=p.x*fx,y=p.y*fy+sh;float k=x*x/((pd+1.)*(pd+1.));float ds=k*k*pd*pd-(k+1.)*(k*pd*pd-1.);float cl=(-k*pd+sqrt(max(ds,0.)))/(k+1.);float S=(pd+1.)/(pd+cl);float lo=atan(x/S,cl),lt=atan(y/S);vec3 d=vec3(sin(lo)*cos(lt),sin(lt),-cos(lo)*cos(lt));float cy=cos(yaw),sy=sin(yaw);d=vec3(d.x*cy-d.z*sy,d.y,d.x*sy+d.z*cy);float u=atan(d.x,-d.z)/(2.*PI)+.5;float vv=.5+asin(clamp(d.y,-1.,1.))/PI;vec2 uv=vec2(u,1.-vv);\n'+
+(G2?'vec2 uvB=vec2(fract(u+.5),1.-vv);float la=length(dFdx(uv))+length(dFdy(uv)),lb=length(dFdx(uvB))+length(dFdy(uvB));vec2 gx=lb<la?dFdx(uvB):dFdx(uv),gy=lb<la?dFdy(uvB):dFdy(uv);vec4 c=textureGrad(t,uv,gx,gy);\n':'vec4 c=texture2D(t,uv);\n')+
+'c=reg(r0,R0,HV.x,uv,c);c=reg(r1,R1,HV.y,uv,c);c=reg(r2,R2,HV.z,uv,c);c=reg(r3,R3,HV.w,uv,c);\n'+
+(G2?'o=vec4(c.rgb,1.);}':'gl_FragColor=vec4(c.rgb,1.);}');
+function mk(t,s){var o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.log(gl.getShaderInfoLog(o));return o}
+var pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,vs));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+var loc=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+var U={};['yaw','sh','fx','fy','pd','HV','R0','R1','R2','R3','t','r0','r1','r2','r3'].forEach(function(n){U[n]=gl.getUniformLocation(pr,n)});
+gl.uniform1i(U.t,0);for(var k=0;k<4;k++){gl.uniform1i(U['r'+k],k+1);var r=RG[k];gl.uniform4f(U['R'+k],r[0]/5760,r[1]/2880,r[2]/5760,r[3]/2880)}
+function newTex(unit,wrapS){var x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,x);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrapS);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return x}
+/* base image (full resolution, mipmapped so zooming out stays clean) */
+var baseTex=newTex(0,gl.CLAMP_TO_EDGE),ready=false;
+var img=new Image();
+img.onload=function(){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,baseTex);
+ if(G2)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ var ex=gl.getExtension('EXT_texture_filter_anisotropic');if(ex)gl.texParameterf(gl.TEXTURE_2D,ex.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(ex.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+ ready=true;$('load').style.display='none'};
+img.onerror=function(){$('load').textContent='הטעינה נכשלה'};
+img.src=useHuge?(SRC.huge||blobFrom('d_huge','image/jpeg')):useBig?(SRC.big||blobFrom('d_big','image/jpeg')):(SRC.small||blobFrom('d_small','image/jpeg'));
+/* region videos */
+var V=[],VT=[],HVA=[0,0,0,0];
+for(var k=0;k<4;k++){var vd=document.createElement('video');vd.className='rv';vd.muted=true;vd.loop=true;vd.playsInline=true;vd.setAttribute('playsinline','');vd.src=(SRC.r&&SRC.r[k])||blobFrom('d_r'+(k+1),'video/mp4');document.body.appendChild(vd);V.push(vd);VT.push(newTex(k+1,gl.CLAMP_TO_EDGE))}
+var pp=$('pp'),playing=true;
+function playAll(){playing=true;V.forEach(function(v){var p=v.play();if(p&&p.catch)p.catch(function(){playing=false;pp.textContent='נגן וידאו'})})}
+function pauseAll(){playing=false;V.forEach(function(v){v.pause()})}
+addEventListener('pointerdown',function(){if(playing)V.forEach(function(v){if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}})});
+pp.onclick=function(){if(playing){pauseAll();pp.textContent='נגן וידאו'}else{playAll();pp.textContent='עצור וידאו'}};
+/* ---- view: no tilt, up/down only shifts the view so walls stay straight ---- */
+function X(px){return (px/5760-.5)*TAU}
+var Gd={aq:X(2342),win:X(4036),front:X(3062),pat:X(5210)};
+var st={yaw:0,sh:0,z:.7},FX=.7,FY=.7,ASP=1,SHMAX=1.1,ZMIN=.12,ZMAX=2.2,auto=false,DURS=[30,60,120,180],di=1;
+function calc(){FX=st.z;FY=FX/ASP;if(FY>2.4){FY=2.4;FX=FY*ASP}}
+function size(){var r=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;cv.width=Math.round(w*r);cv.height=Math.round(h*r);gl.viewport(0,0,cv.width,cv.height);ASP=w/h;calc()}
+addEventListener('resize',size);size();
+function clampS(){st.sh=Math.max(-SHMAX,Math.min(SHMAX,st.sh));st.z=Math.max(ZMIN,Math.min(ZMAX,st.z));calc()}
+var rot=$('rot'),dur=$('dur');
+function fmt(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+function sync(){rot.textContent=auto?'סיבוב ⏸':'סיבוב ▶';rot.className=auto?'b on':'b';dur.textContent=fmt(DURS[di])}
+rot.onclick=function(){auto=!auto;sync()};
+dur.onclick=function(){di=(di+1)%DURS.length;sync()};sync();
+var drag=null,pts={},pd=0;
+cv.addEventListener('pointerdown',function(e){if(auto){auto=false;sync()}cv.setPointerCapture(e.pointerId);pts[e.pointerId]=[e.clientX,e.clientY];drag=[e.clientX,e.clientY];var k=Object.keys(pts);if(k.length==2)pd=dist()});
+function dist(){var k=Object.keys(pts),a=pts[k[0]],b=pts[k[1]];return Math.hypot(a[0]-b[0],a[1]-b[1])}
+cv.addEventListener('pointermove',function(e){if(!pts[e.pointerId])return;pts[e.pointerId]=[e.clientX,e.clientY];var k=Object.keys(pts);
+ if(k.length==2){var d=dist();if(pd){st.z*=pd/d;clampS()}pd=d;return}
+ var dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];st.yaw-=Math.atan(dx*2*FX/innerWidth);st.sh+=dy*2*FY/innerHeight;clampS()});
+function up(e){delete pts[e.pointerId];drag=null;pd=0;var k=Object.keys(pts);if(k.length==1)drag=pts[k[0]]}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',function(e){e.preventDefault();st.z*=Math.exp(e.deltaY*.0025);clampS()},{passive:false});
+$('zi').onclick=function(){st.z/=1.3;clampS()};$('zo').onclick=function(){st.z*=1.3;clampS()};
+addEventListener('keydown',function(e){if(e.code==='Space'){auto=!auto;sync();e.preventDefault()}if(e.key==='ArrowLeft')st.yaw-=.08;if(e.key==='ArrowRight')st.yaw+=.08;if(e.key==='ArrowUp'){st.sh+=.08;clampS()}if(e.key==='ArrowDown'){st.sh-=.08;clampS()}});
+function go(y,z){auto=false;sync();st.yaw=y;st.sh=0;st.z=z;calc()}
+var J=window.TOUR_JUMP;$('g1').onclick=function(){go(J.aquarium.y,J.aquarium.z)};$('g2').onclick=function(){go(J.window.y,J.window.z)};$('g3').onclick=function(){go(J.frontdoor.y,J.frontdoor.z)};$('g4').onclick=function(){go(J.patio.y,J.patio.z)};$('rs').onclick=function(){go(J.reset.y,J.reset.z)};
+/* ---- sound ---- */
+var SRCA=window.TOUR_SND,on=[true,true,true],soundOn=false,ac=null,gains=[],snd=$('snd');
+function angd(a,b){var d=(a-b)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return Math.abs(d)}
+function updSound(){if(!soundOn)return;for(var i=0;i<3;i++){var c=Math.max(0,Math.cos(Math.min(angd(st.yaw,SRCA[i]),Math.PI/2)));var g=on[i]?(.12+.88*c*c):0;if(gains[i])gains[i].gain.value=g;else A[i].volume=Math.min(1,g)}}
+snd.onclick=function(){
+ if(soundOn){soundOn=false;A.forEach(function(a){a.pause()});snd.textContent='סאונד';snd.className='b';return}
+ soundOn=true;
+ try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();gains=A.map(function(a){var s=ac.createMediaElementSource(a),g=ac.createGain();s.connect(g);g.connect(ac.destination);return g})}
+  if(ac.state==='suspended')ac.resume()}catch(e){gains=[]}
+ A.forEach(function(a){a.currentTime=0;var p=a.play();if(p&&p.catch)p.catch(function(){})});
+ snd.textContent='סאונד ✓';snd.className='b on';updSound()};
+[1,2,3].forEach(function(n){var b=$('s'+n);b.onclick=function(){on[n-1]=!on[n-1];b.className=on[n-1]?'b on':'b off';updSound()}});
+/* ---- loop ---- */
+var last=performance.now();
+function frame(now){var dt=Math.min(.1,(now-last)/1000);last=now;if(auto)st.yaw+=dt*TAU/DURS[di];
+ if(ready){for(var k=0;k<4;k++){if(V[k].readyState>=2&&V[k].videoWidth>0){HVA[k]=1;gl.activeTexture(gl.TEXTURE1+k);gl.bindTexture(gl.TEXTURE_2D,VT[k]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,V[k])}}
+ gl.uniform1f(U.yaw,st.yaw);gl.uniform1f(U.sh,st.sh);gl.uniform1f(U.fx,FX);gl.uniform1f(U.fy,FY);gl.uniform4f(U.HV,HVA[0],HVA[1],HVA[2],HVA[3]);gl.uniform1f(U.pd,Math.max(0,Math.min(1,(st.z-.6)/1.2)));
+ updSound();gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);playAll();
+setTimeout(function(){$('hint').style.opacity=0},5000);
+})();
+</script></body></html>
