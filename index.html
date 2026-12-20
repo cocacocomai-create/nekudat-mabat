@@ -172,7 +172,7 @@
 
   const SCENES = {
     kitchen:  { label: "מטבח",      type: "image", src: "panorama.jpg", yaw: START_YAW, pitch: DEFAULT_PITCH_SHIFT },
-    exterior: { label: "מבט מבחוץ", type: "video", src: "video.mp4",    yaw: 0,         pitch: DEFAULT_PITCH_SHIFT }
+    exterior: { label: "מבט מבחוץ", type: "video", src: "video.mp4",    yaw: 0,         pitch: DEFAULT_PITCH_SHIFT, maxYaw: 105 * Math.PI / 180 }
   };
 
   const cv = document.getElementById("cv");
@@ -392,6 +392,7 @@
   let yaw = START_YAW, pitch = DEFAULT_PITCH_SHIFT, fov = DEFAULT_FOV;
   let targetYaw = START_YAW, targetPitch = DEFAULT_PITCH_SHIFT, targetFov = DEFAULT_FOV;
   let autoRot = false;
+  let autoDir = 1;
   const durations = [36, 60, 90, 120];
   let durIdx = 0; // default 36s full rotation per guide
 
@@ -429,6 +430,7 @@
 
     if (activeVideo) { activeVideo.pause(); activeVideo = null; }
     activeScene = key;
+    autoDir = 1;
 
     sceneBtns.forEach(b => b.classList.toggle("on", b.dataset.scene === key));
     sceneLabel.textContent = cfg.label;
@@ -524,6 +526,8 @@
       lastX = e.clientX; lastY = e.clientY;
       const scale = (fov / 74) * 0.0038;
       targetYaw -= dx * scale;
+      const sc = SCENES[activeScene];
+      if (sc && sc.maxYaw) targetYaw = Math.max(-sc.maxYaw, Math.min(sc.maxYaw, targetYaw));
       // Gentle vertical lens shift (keeps ALL vertical walls straight!)
       targetPitch = Math.max(-0.48, Math.min(0.48, targetPitch + dy * scale * 0.7));
     } else if (pointers.size === 2) {
@@ -571,7 +575,17 @@
   let lastT = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-    if (autoRot) targetYaw += (2 * Math.PI / durations[durIdx]) * dt;
+    if (autoRot) {
+      const sc = SCENES[activeScene];
+      const step = (2 * Math.PI / durations[durIdx]) * dt;
+      if (sc && sc.maxYaw) {
+        targetYaw += step * 0.65 * autoDir;
+        if (targetYaw >= sc.maxYaw) { targetYaw = sc.maxYaw; autoDir = -1; }
+        if (targetYaw <= -sc.maxYaw) { targetYaw = -sc.maxYaw; autoDir = 1; }
+      } else {
+        targetYaw += step;
+      }
+    }
     const smooth = 1 - Math.exp(-10 * dt);
     yaw += (targetYaw - yaw) * smooth;
     pitch += (targetPitch - pitch) * smooth;
