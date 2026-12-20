@@ -181,22 +181,45 @@ const tex = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, tex);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
-if (anisoExt) {
-  const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-  gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, maxAniso));
+const MAX_TEX_SIZE = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 8192;
+
+function uploadPanorama(img) {
+  let src = img;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (w > MAX_TEX_SIZE || h > MAX_TEX_SIZE) {
+    const scale = Math.min(MAX_TEX_SIZE / w, MAX_TEX_SIZE / h);
+    const off = document.createElement('canvas');
+    off.width = Math.floor(w * scale);
+    off.height = Math.floor(h * scale);
+    off.getContext('2d').drawImage(img, 0, 0, off.width, off.height);
+    src = off;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  if (anisoExt) {
+    const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+    gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, maxAniso));
+  }
+  texReady = true;
 }
 
 let texReady = false;
-const panoImg = new Image();
-panoImg.onload = () => {
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, panoImg);
-  texReady = true;
+// Try loading uncompressed high-res panorama.jpg from GitHub Pages first (bypasses chat compression!)
+// Falls back cleanly to the embedded 2720x1530 image if panorama.jpg isn't uploaded yet.
+const hiResImg = new Image();
+hiResImg.crossOrigin = 'anonymous';
+hiResImg.onload = () => uploadPanorama(hiResImg);
+hiResImg.onerror = () => {
+  const fallbackImg = new Image();
+  fallbackImg.onload = () => uploadPanorama(fallbackImg);
+  fallbackImg.src = PANORAMA_SRC;
 };
-panoImg.src = PANORAMA_SRC;
+hiResImg.src = 'panorama.jpg';
 
 // Exact requested defaults
 let yawDeg = -20.0;
