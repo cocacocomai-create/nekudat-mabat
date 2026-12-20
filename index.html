@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>סיור 360 משותף – נקודת מבט</title>
-<meta name="description" content="סיור 360 מעלות אינטראקטיבי מלא של הווילה: מטבח, סלון ומבט מבחוץ">
+<title>סיור 360 – נקודת מבט</title>
+<meta name="description" content="סיור 360 מעלות אינטראקטיבי מבית נקודת מבט">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -18,33 +18,34 @@
   #cv {
     position: fixed; inset: 0; width: 100%; height: 100%;
     display: block; cursor: grab;
-    transition: opacity 0.35s ease;
+    transition: opacity 0.3s ease;
   }
   #cv.dragging { cursor: grabbing; }
-  #cv.fading { opacity: 0.15; }
+  #cv.fading { opacity: 0.2; }
 
-  /* Logo overlay */
+  /* Prominent, balanced logo overlay */
   #logoWrap {
     position: fixed;
     top: max(12px, env(safe-area-inset-top));
     left: 50%; transform: translateX(-50%);
     z-index: 20; pointer-events: none;
-    padding: 4px 12px; border-radius: 12px;
-    background: radial-gradient(ellipse at center, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 75%);
+    padding: 6px 16px; border-radius: 16px;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 76%);
   }
   #logo {
-    height: clamp(36px, 6vw, 66px); width: auto; display: block;
-    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.65));
+    height: clamp(72px, 11vw, 132px);
+    width: auto; max-width: 78vw;
+    display: block;
+    filter: drop-shadow(0 3px 10px rgba(0,0,0,0.7));
   }
 
-  /* Scene switcher pill at top-right / under logo on mobile */
   #sceneLabel {
     position: fixed;
     top: max(16px, env(safe-area-inset-top));
     right: max(14px, env(safe-area-inset-right));
     z-index: 22; pointer-events: none;
     padding: 5px 12px; border-radius: 999px;
-    background: rgba(10,13,18,0.52); backdrop-filter: blur(8px);
+    background: rgba(10,13,18,0.55); backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255,255,255,0.16);
     font-size: 12.5px; color: rgba(255,255,255,0.92);
@@ -91,7 +92,6 @@
     padding: 8px 18px; border-radius: 999px; cursor: pointer; font: inherit;
   }
 
-  /* Control bar */
   #bar {
     position: fixed;
     bottom: max(12px, env(safe-area-inset-bottom));
@@ -126,7 +126,7 @@
     padding: 0 4px; min-width: 34px; text-align: center; direction: ltr;
   }
   @media (max-width: 600px) {
-    #sceneLabel { top: max(62px, calc(env(safe-area-inset-top) + 52px)); right: 50%; transform: translateX(50%); font-size: 11.5px; padding: 3px 10px; }
+    #sceneLabel { top: auto; bottom: max(108px, calc(env(safe-area-inset-bottom) + 98px)); right: 50%; transform: translateX(50%); font-size: 11.5px; padding: 3px 10px; }
     #bar { gap: 4px; padding: 5px 8px; }
     #bar button { padding: 6px 9px; font-size: 11.5px; }
   }
@@ -140,25 +140,18 @@
 
 <div id="load"><div class="spinner"></div><div id="loadTxt">טוען סיור…</div></div>
 <div id="hint">גרור להסתכל מסביב · גלגלת או צביטה לזום (עד 120°)</div>
-<div id="msg"><div id="msgTxt">שגיאה בטעינת הסצנה.</div><button id="msgClose">נסה סצנה אחרת</button></div>
+<div id="msg"><div id="msgTxt">שגיאה בטעינת הסצנה.</div><button id="msgClose">סגור</button></div>
 
 <div id="bar" role="toolbar" aria-label="פקדי סיור 360">
-  <!-- מעבר בין חללים -->
-  <button class="scene-btn" data-scene="kitchen">מטבח</button>
   <button class="scene-btn on" data-scene="exterior">מבט מבחוץ</button>
+  <button class="scene-btn" data-scene="kitchen">מטבח</button>
   <div class="sep"></div>
-
-  <!-- סיבוב אוטומטי -->
   <button id="rot">סיבוב ▶</button>
   <button id="dur">1:00</button>
-
-  <!-- פקדי וידאו (מוצגים בסצנת וידאו) -->
-  <div class="sep hidden" id="vidSep"></div>
-  <button id="pp" class="hidden">עצור וידאו</button>
-  <button id="snd" class="hidden">סאונד 🔇</button>
-
+  <div class="sep" id="vidSep"></div>
+  <button id="pp">עצור וידאו</button>
+  <button id="snd">סאונד 🔇</button>
   <div class="sep"></div>
-  <!-- זום ואיפוס -->
   <button id="zo">זום −</button>
   <span id="fovBadge">90°</span>
   <button id="zi">זום +</button>
@@ -168,10 +161,9 @@
 
 <script>
 (function() {
-  // הגדרת החללים בסיור המשותף — הכל באותה תיקייה ב-GitHub!
   const SCENES = {
-    kitchen:  { label: "מטבח",       type: "image", src: "panorama.jpg", yaw: 0, pitch: 0 },
-    exterior: { label: "מבט מבחוץ",  type: "video", src: "video.mp4",    yaw: 0, pitch: 0 }
+    exterior: { label: "מבט מבחוץ", type: "video", src: "video.mp4",    yaw: 0, pitch: 0 },
+    kitchen:  { label: "מטבח",      type: "image", src: "panorama.jpg", yaw: 0, pitch: 0 }
   };
 
   const cv = document.getElementById("cv");
@@ -202,6 +194,8 @@
     msgTxt.textContent = "הדפדפן אינו תומך ב-WebGL להצגת סיור 360.";
     return;
   }
+
+  const MAX_TEX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096, 8192);
 
   const vsSrc = `attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
   const fsSrc = `
@@ -251,6 +245,7 @@
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -258,7 +253,30 @@
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([12,16,22,255]));
   gl.uniform1i(uTex, 0);
 
-  // Camera state (default 90°, max 120°)
+  // Safely upload high-res images by downscaling if they exceed GPU MAX_TEXTURE_SIZE
+  function uploadImageSafely(img) {
+    const tries = [MAX_TEX, 4096, 2048];
+    for (let i = 0; i < tries.length; i++) {
+      const lim = tries[i];
+      let src = img;
+      if (img.naturalWidth > lim || img.naturalHeight > lim) {
+        const scale = Math.min(lim / img.naturalWidth, lim / img.naturalHeight);
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.floor(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.floor(img.naturalHeight * scale));
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        src = c;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      // Clear any previous error
+      while (gl.getError() !== gl.NO_ERROR) {}
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      if (gl.getError() === gl.NO_ERROR) return true;
+    }
+    return false;
+  }
+
   const MIN_FOV = 35, MAX_FOV = 120, DEFAULT_FOV = 90;
   let yaw = 0, pitch = 0, fov = DEFAULT_FOV;
   let targetYaw = 0, targetPitch = 0, targetFov = DEFAULT_FOV;
@@ -268,7 +286,6 @@
 
   let activeScene = null;
   let activeVideo = null;
-  let activeImageLoaded = false;
   let loadToken = 0;
 
   function fmtDur(s) { const m = Math.floor(s/60), r = s%60; return m + ":" + (r<10?"0":"") + r; }
@@ -301,12 +318,10 @@
     const token = ++loadToken;
     msgEl.style.display = "none";
 
-    // Stop previous video if any
     if (activeVideo) {
       activeVideo.pause();
       activeVideo = null;
     }
-    activeImageLoaded = false;
     activeScene = key;
 
     sceneBtns.forEach(b => b.classList.toggle("on", b.dataset.scene === key));
@@ -327,9 +342,11 @@
       img.crossOrigin = "anonymous";
       img.onload = () => {
         if (token !== loadToken) return;
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        activeImageLoaded = true;
+        const ok = uploadImageSafely(img);
+        if (!ok) {
+          showErr("התמונה " + cfg.src + " גדולה מדי לכרטיס המסך. נסה לשמור אותה ברוחב 4096 פיקסלים.");
+          return;
+        }
         cv.classList.remove("fading");
         loadEl.classList.add("hide");
         setTimeout(hideHint, 5000);
@@ -378,7 +395,6 @@
     if (b.dataset.scene !== activeScene) loadScene(b.dataset.scene);
   }));
 
-  // Pointer & touch
   let pointers = new Map(), lastX = 0, lastY = 0, lastPinchDist = 0, hintHidden = false;
   function hideHint() { if (!hintHidden) { hintHidden = true; hintEl.classList.add("hide"); } }
 
@@ -436,7 +452,6 @@
     else (document.exitFullscreen||(()=>{})).call(document);
   });
 
-  // Load initial scene
   loadScene("exterior");
 
   let lastT = performance.now();
