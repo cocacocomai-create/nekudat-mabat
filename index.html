@@ -199,7 +199,11 @@
 
   const vsSrc = `attribute vec2 aPos; void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
   const fsSrc = `
-    precision highp float;
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
     uniform sampler2D uTex;
     uniform vec2 uRes;
     uniform float uYaw;
@@ -216,13 +220,17 @@
       vec3 r1 = vec3(dir.x, dir.y * cp - dir.z * sp, dir.y * sp + dir.z * cp);
       float cy = cos(uYaw), sy = sin(uYaw);
       vec3 w = vec3(r1.x * cy - r1.z * sy, r1.y, r1.x * sy + r1.z * cy);
-      float u = atan(w.x, -w.z) / (2.0 * PI) + 0.5;
+      float u = fract(atan(w.x, -w.z) / (2.0 * PI) + 0.5);
       float v = 0.5 - asin(clamp(w.y, -1.0, 1.0)) / PI;
       gl_FragColor = texture2D(uTex, vec2(u, v));
     }
   `;
   function compile(type, src) {
-    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error("Shader error:", gl.getShaderInfoLog(s));
+    }
+    return s;
   }
   const prog = gl.createProgram();
   gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
@@ -246,7 +254,7 @@
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
