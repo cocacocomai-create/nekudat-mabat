@@ -265,9 +265,9 @@
   <div class="sep"></div>
   <div id="zoomWrap" title="זום (45°–120°)">
     <span class="zLbl">45°</span>
-    <input id="zoomSlider" type="range" min="45" max="120" step="1" value="74" aria-label="זום">
+    <input id="zoomSlider" type="range" min="45" max="120" step="1" value="90" aria-label="זום">
     <span class="zLbl">120°</span>
-    <span id="fovBadge">74°</span>
+    <span id="fovBadge">90°</span>
   </div>
   <div class="sep"></div>
   <button id="rs">ברירת מחדל</button>
@@ -278,7 +278,7 @@
 (function() {
   const START_YAW = -20 * Math.PI / 180;
   const DEFAULT_PITCH_SHIFT = 0.02;
-  const DEFAULT_FOV = 74;
+  const DEFAULT_FOV = 90;
   const MIN_FOV = 45;
   const MAX_FOV = 120;
 
@@ -424,14 +424,7 @@
       }).catch(() => { bgMusic.play().catch(() => {}); });
     });
   }
-  let autoAudioTried = false;
-  document.addEventListener("pointerdown", (e) => {
-    if (autoAudioTried || e.target === btnSnd) return;
-    autoAudioTried = true;
-    setMusic(true);
-  }, { once: true });
   btnSnd.addEventListener("click", () => {
-    autoAudioTried = true;
     setMusic(!musicOn);
   });
 
@@ -711,12 +704,14 @@
     hideHint();
     userExplored = false;
     autoRot = true;
+    setMusic(true);
     updateRotUI();
   });
   btnRot.addEventListener("click", () => {
     hideHint();
     autoRot = !autoRot;
     if (!autoRot) userExplored = false;
+    setMusic(autoRot);
     updateRotUI();
   });
   btnDur.addEventListener("click", () => { durIdx = (durIdx + 1) % durations.length; btnDur.textContent = fmtDur(durations[durIdx]); });
