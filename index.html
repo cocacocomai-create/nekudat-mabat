@@ -323,9 +323,35 @@
       btnRot.classList.remove("on");
       btnRot.setAttribute("aria-label", "הפעל סיבוב");
     }
-    const showCenter = (activeScene !== "salon") && !autoRot && !userExplored;
+    const showCenter = !autoRot && !userExplored;
     centerPlay.classList.toggle("hide", !showCenter);
   }
+  function postSalon(msg) {
+    if (salonFrame && salonFrame.contentWindow) {
+      try { salonFrame.contentWindow.postMessage(msg, "*"); } catch (_) {}
+    }
+  }
+  function syncSalonState() {
+    postSalon({ type: "salonControl", action: "state", auto: autoRot, dur: durations[durIdx], fov: targetFov });
+  }
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d) return;
+    if (d.type === "salonReady") {
+      syncSalonState();
+    } else if (d.type === "salonEvent") {
+      if (d.event === "userDrag") {
+        userExplored = true;
+        if (autoRot) { autoRot = false; }
+        updateRotUI();
+      } else if (d.event === "fov" && typeof d.fov === "number") {
+        const r = Math.round(Math.max(MIN_FOV, Math.min(MAX_FOV, d.fov)));
+        fovBadge.textContent = r + "°";
+        if (zoomSlider) zoomSlider.value = String(r);
+        targetFov = r;
+      }
+    }
+  });
 
   // Continuous soundtrack with seamless 2-second Web Audio API crossfade loop
   const CROSSFADE_SEC = 2.0;
@@ -575,7 +601,7 @@
   let activeScene = null, activeVideo = null, loadToken = 0, salonLoaded = false;
 
   function fmtDur(s) { const m = Math.floor(s/60), r = s%60; return m + ":" + (r<10?"0":"") + r; }
-  function setFov(v) { targetFov = Math.max(MIN_FOV, Math.min(MAX_FOV, v)); const r = Math.round(targetFov); fovBadge.textContent = r + "°"; if (zoomSlider) zoomSlider.value = String(r); }
+  function setFov(v) { targetFov = Math.max(MIN_FOV, Math.min(MAX_FOV, v)); const r = Math.round(targetFov); fovBadge.textContent = r + "°"; if (zoomSlider) zoomSlider.value = String(r); if (activeScene === "salon") postSalon({ type: "salonControl", action: "fov", value: targetFov }); }
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
@@ -599,12 +625,15 @@
     sceneBtns.forEach(b => b.classList.toggle("on", b.dataset.scene === key));
 
     if (cfg.type === "iframe") {
-      bar.classList.add("hidden");
-      centerPlay.classList.add("hide");
+      bar.classList.remove("hidden");
+      vidSep.classList.add("hidden");
+      btnPP.classList.add("hidden");
       hintEl.classList.add("hide");
       loadEl.classList.add("hide");
       if (!salonLoaded) { salonFrame.src = cfg.src; salonLoaded = true; }
       salonFrame.classList.add("show");
+      syncSalonState();
+      updateRotUI();
       return;
     }
 
@@ -705,6 +734,7 @@
     userExplored = false;
     autoRot = true;
     setMusic(true);
+    if (activeScene === "salon") postSalon({ type: "salonControl", action: "auto", value: true });
     updateRotUI();
   });
   btnRot.addEventListener("click", () => {
@@ -712,9 +742,14 @@
     autoRot = !autoRot;
     if (!autoRot) userExplored = false;
     setMusic(autoRot);
+    if (activeScene === "salon") postSalon({ type: "salonControl", action: "auto", value: autoRot });
     updateRotUI();
   });
-  btnDur.addEventListener("click", () => { durIdx = (durIdx + 1) % durations.length; btnDur.textContent = fmtDur(durations[durIdx]); });
+  btnDur.addEventListener("click", () => {
+    durIdx = (durIdx + 1) % durations.length;
+    btnDur.textContent = fmtDur(durations[durIdx]);
+    if (activeScene === "salon") postSalon({ type: "salonControl", action: "dur", value: durations[durIdx] });
+  });
   btnPP.addEventListener("click", () => {
     if (!activeVideo) return;
     if (activeVideo.paused) { activeVideo.play().catch(()=>{}); btnPP.textContent = "עצור וידאו"; }
@@ -722,6 +757,11 @@
   });
   zoomSlider.addEventListener("input", () => { hideHint(); setFov(Number(zoomSlider.value)); });
   btnRs.addEventListener("click", () => {
+    if (activeScene === "salon") {
+      setFov(DEFAULT_FOV);
+      postSalon({ type: "salonControl", action: "reset", fov: DEFAULT_FOV });
+      return;
+    }
     const cfg = SCENES[activeScene] || SCENES.kitchen;
     targetYaw = cfg.yaw || 0; targetPitch = cfg.pitch || DEFAULT_PITCH_SHIFT; setFov(DEFAULT_FOV);
   });

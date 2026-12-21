@@ -15,6 +15,7 @@ video.rv{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
 .hint{position:fixed;top:auto;bottom:48px;left:50%;transform:translateX(-50%);background:rgba(15,18,25,.4);padding:6px 12px;border-radius:12px;font-size:12px;text-align:center;white-space:nowrap;transition:opacity 1s;pointer-events:none}
 #msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:16px}
 @media (max-width:600px){.b{font-size:11px;height:25px;padding:0 8px}.bar{gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}.sep{height:25px}}
+.embedded .bar,.embedded .hint{display:none!important}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="load" class="hint" style="top:50%">טוען…</div>
@@ -260,12 +261,42 @@ snd.onclick=function(){
 [1,2,3].forEach(function(n){var b=$('s'+n);b.onclick=function(){on[n-1]=!on[n-1];b.className=on[n-1]?'b on':'b off';updSound()}});
 /* ---- loop ---- */
 var last=performance.now();
-function frame(now){var dt=Math.min(.1,(now-last)/1000);last=now;if(auto)st.yaw+=dt*TAU/DURS[di];
+function frame(now){var dt=Math.min(.1,(now-last)/1000);last=now;if(auto)st.yaw+=dt*TAU/((typeof customDur==='number'&&customDur>0)?customDur:DURS[di]);
  if(ready){for(var k=0;k<4;k++){if(V[k].readyState>=2&&V[k].videoWidth>0){HVA[k]=1;gl.activeTexture(gl.TEXTURE1+k);gl.bindTexture(gl.TEXTURE_2D,VT[k]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,V[k])}}
  gl.uniform1f(U.yaw,st.yaw);gl.uniform1f(U.sh,st.sh);gl.uniform1f(U.fx,FX);gl.uniform1f(U.fy,FY);gl.uniform4f(U.HV,HVA[0],HVA[1],HVA[2],HVA[3]);gl.uniform1f(U.pd,Math.max(0,Math.min(1,(st.z-.6)/1.2)));
  updSound();gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);playAll();
 setTimeout(function(){$('hint').style.opacity=0},5000);
+/* ---- parent tour sync bridge (unified control bar + continuous rotation) ---- */
+var isEmbedded=(window.parent && window.parent!==window);
+if(isEmbedded){document.body.classList.add('embedded')}
+function fovToZ(fov){return Math.tan(Math.max(45,Math.min(120,fov))*Math.PI/360)}
+function zToFov(z){return Math.max(45,Math.min(120,Math.atan(z)*360/Math.PI))}
+var customDur=DURS[di];
+function postParent(msg){if(isEmbedded){try{window.parent.postMessage(msg,'*')}catch(_){}}}
+window.addEventListener('message',function(e){
+ var d=e.data;if(!d||d.type!=='salonControl')return;
+ if(d.action==='state'){
+  if(typeof d.auto==='boolean')auto=d.auto;
+  if(typeof d.dur==='number'&&d.dur>0)customDur=d.dur;
+  if(typeof d.fov==='number'){st.z=fovToZ(d.fov);clampS()}
+  sync();
+ }else if(d.action==='auto'){
+  auto=!!d.value;sync();
+ }else if(d.action==='dur'){
+  if(typeof d.value==='number'&&d.value>0)customDur=d.value;
+ }else if(d.action==='fov'){
+  if(typeof d.value==='number'){st.z=fovToZ(d.value);clampS()}
+ }else if(d.action==='reset'){
+  st.yaw=0;st.sh=0;st.z=fovToZ(typeof d.fov==='number'?d.fov:90);clampS();
+ }
+});
+/* Override drag/wheel/frame duration to sync cleanly with parent bar */
+var origFrameDurSync=function(){if(isEmbedded&&customDur>0)return customDur;return DURS[di]};
+cv.addEventListener('pointerdown',function(){if(isEmbedded)postParent({type:'salonEvent',event:'userDrag'})});
+cv.addEventListener('wheel',function(){if(isEmbedded)postParent({type:'salonEvent',event:'fov',fov:zToFov(st.z)})},{passive:true});
+cv.addEventListener('pointermove',function(){if(isEmbedded&&Object.keys(pts).length===2)postParent({type:'salonEvent',event:'fov',fov:zToFov(st.z)})});
+if(isEmbedded){postParent({type:'salonReady'})}
 })();
 </script></body></html>
