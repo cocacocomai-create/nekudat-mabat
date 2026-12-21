@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>סיור 360 משותף – נקודת מבט</title>
-<meta name="description" content="סיור 360 מעלות משותף של הווילה: סלון חי, מטבח וחדר הורים">
+<meta name="description" content="סיור 360 מעלות משותף של הווילה: סלון חי, מטבח, חדר הורים וחדר רחצה">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -247,6 +247,7 @@
   <button class="scene-btn" data-scene="salon">סלון חי</button>
   <button class="scene-btn on" data-scene="kitchen">מטבח</button>
   <button class="scene-btn" data-scene="master">חדר הורים</button>
+  <button class="scene-btn" data-scene="bath">חדר רחצה</button>
   <button id="snd">מוזיקה 🔇</button>
 </div>
 
@@ -286,7 +287,8 @@
   const SCENES = {
     salon:    { label: "סלון חי",   type: "iframe", src: "salon_viewer.html" },
     kitchen:  { label: "מטבח",      type: "image",  src: "panorama.jpg", yaw: START_YAW, pitch: DEFAULT_PITCH_SHIFT },
-    master:   { label: "חדר הורים", type: "image",  src: "master.jpg",   yaw: 0,         pitch: DEFAULT_PITCH_SHIFT }
+    master:   { label: "חדר הורים", type: "image",  src: "master.jpg",   yaw: 0,         pitch: DEFAULT_PITCH_SHIFT },
+    bath:     { label: "חדר רחצה",  type: "image",  src: "bath.jpg",     yaw: 0,         pitch: DEFAULT_PITCH_SHIFT }
   };
 
   const cv = document.getElementById("cv");
