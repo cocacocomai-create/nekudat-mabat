@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>סיור 360 משותף – נקודת מבט</title>
-<meta name="description" content="סיור 360 מעלות משותף של הווילה: סלון חי, מטבח ומבט מבחוץ">
+<meta name="description" content="סיור 360 מעלות משותף של הווילה: סלון חי ומטבח">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -160,7 +160,6 @@
 <div id="navTop" role="navigation" aria-label="מעבר בין חללים">
   <button class="scene-btn" data-scene="salon">סלון חי</button>
   <button class="scene-btn on" data-scene="kitchen">מטבח</button>
-  <button class="scene-btn" data-scene="exterior">מבט מבחוץ</button>
   <button id="snd">מוזיקה 🔇</button>
 </div>
 
@@ -191,8 +190,7 @@
 
   const SCENES = {
     salon:    { label: "סלון חי",   type: "iframe", src: "salon_viewer.html" },
-    kitchen:  { label: "מטבח",      type: "image",  src: "panorama.jpg", yaw: START_YAW, pitch: DEFAULT_PITCH_SHIFT },
-    exterior: { label: "מבט מבחוץ", type: "video",  src: "video.mp4",    yaw: 0,         pitch: DEFAULT_PITCH_SHIFT, maxYaw: 105 * Math.PI / 180 }
+    kitchen:  { label: "מטבח",      type: "image",  src: "panorama.jpg", yaw: START_YAW, pitch: DEFAULT_PITCH_SHIFT }
   };
 
   const cv = document.getElementById("cv");
